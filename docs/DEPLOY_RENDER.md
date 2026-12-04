@@ -35,7 +35,7 @@ Storage. O plano grátis do Render não tem disco permanente, e o Supabase guard
    `render.yaml`.
 3. Preencha as duas variáveis que ele pede:
    - `SUPABASE_URL`: a Project URL.
-   - `SUPABASE_SERVICE_KEY`: a secret key.
+   - `SUPABASE_SECRET_KEY`: a secret key.
 4. Clique em **Apply**. A primeira construção leva de 5 a 10 minutos.
 5. No fim aparece o endereço, por exemplo `https://levelgym-xxxx.onrender.com`. Abra no celular,
    toque em **Criar novo perfil** e ative a LevelGym.

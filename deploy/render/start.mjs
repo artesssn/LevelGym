@@ -42,7 +42,7 @@ async function main() {
     if (n === null) { console.error('[levelgym] could not read the data from Supabase; not starting, so nothing gets overwritten'); process.exit(1); }
     log(`restored ${n} file(s) from Supabase bucket "${cfg.bucket}"`);
   } else {
-    log('SUPABASE_URL / SUPABASE_SERVICE_KEY not set: data stays on this disk only');
+    log('SUPABASE_URL / SUPABASE_SECRET_KEY not set: data stays on this disk only');
   }
 
   const api = spawn(process.execPath, [path.join(ROOT, 'api', 'server.js')], {

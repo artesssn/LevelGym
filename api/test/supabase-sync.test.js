@@ -55,6 +55,7 @@ test('off unless both the URL and the key are set', () => {
   assert.equal(supabaseConfig({}), null);
   assert.equal(supabaseConfig({ SUPABASE_URL: 'https://x.supabase.co' }), null);
   assert.deepEqual(supabaseConfig({ SUPABASE_URL: 'https://x.supabase.co/', SUPABASE_SERVICE_KEY: 's' }), { url: 'https://x.supabase.co', key: 's', bucket: 'levelgym-data' });
+  assert.equal(supabaseConfig({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_1' }).key, 'sb_secret_1');
 });
 
 test('uploads new and changed files, never temp files, and removes deleted ones', async () => {

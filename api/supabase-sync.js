@@ -7,7 +7,8 @@
  * always has. With SUPABASE_URL unset nothing here runs.
  *
  *   SUPABASE_URL          https://<project>.supabase.co
- *   SUPABASE_SERVICE_KEY  a secret key (sb_secret_…) or the legacy service_role key; server only
+ *   SUPABASE_SECRET_KEY   a secret key (sb_secret_…), as the Supabase dashboard names it; the
+ *                         legacy service_role key also works. SUPABASE_SERVICE_KEY is read too.
  *   SUPABASE_BUCKET       default "levelgym-data"
  */
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ const SKIP = /(^|\/)(\.tmp|[^/]*\.tmp-[^/]*|[^/]*\.tmp|[^/]*~)$/;
 
 export function supabaseConfig(env = process.env) {
   const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const key = String(env.SUPABASE_SERVICE_KEY || '');
+  const key = String(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_KEY || '');
   if (!url || !key) return null;
   return { url, key, bucket: String(env.SUPABASE_BUCKET || 'levelgym-data') };
 }
