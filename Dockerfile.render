@@ -1,0 +1,25 @@
+# LevelGym on Render: the app, the API and the exercise pictures in one container, with the data
+# kept in Supabase (deploy/render/start.mjs, api/supabase-sync.js). docs/DEPLOY_RENDER.md.
+
+FROM node:22-alpine AS build
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm ci --ignore-scripts
+COPY api/coach/core/ /app/api/coach/core/
+COPY frontend/ ./
+RUN npm run build
+
+FROM node:22-alpine
+ENV NODE_ENV=production
+WORKDIR /app
+COPY api/package.json api/package-lock.json* ./api/
+RUN cd api && npm ci --omit=dev --omit=optional --no-audit --no-fund
+COPY api/ ./api/
+COPY deploy/ ./deploy/
+COPY catalogue/media/ ./catalogue/media/
+COPY --from=build /app/frontend/dist ./web-dist
+ENV DATA_DIR=/app/data PASSWORD_LOGIN=1 TZ=America/Sao_Paulo
+RUN mkdir -p /app/data && chown -R node:node /app/data
+USER node
+EXPOSE 10000
+CMD ["node", "deploy/render/start.mjs"]

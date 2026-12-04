@@ -6,6 +6,8 @@
 > you challenge other players of your server: volume, strength in one lift, frequency, an XP race
 > or running. The server scores every duel from the synced workouts. See
 > [docs/LEVELGYM.md](docs/LEVELGYM.md). License: AGPL-3.0, like openGym; not affiliated with it.
+>
+> **Publicar online:** Render + Supabase, passo a passo em [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md).
 
 ---
 
