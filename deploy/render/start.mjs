@@ -46,7 +46,7 @@ async function main() {
   }
 
   const api = spawn(process.execPath, [path.join(ROOT, 'api', 'server.js')], {
-    env: { ...process.env, PORT: String(API_PORT), DATA_DIR: DATA, ORIGIN, RP_ID },
+    env: { ...process.env, PORT: String(API_PORT), LISTEN_HOST: '127.0.0.1', DATA_DIR: DATA, ORIGIN, RP_ID },
     stdio: 'inherit',
   });
   let stopping = false;

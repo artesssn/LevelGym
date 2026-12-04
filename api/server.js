@@ -3847,7 +3847,10 @@ server.headersTimeout = 60000;
 // port that was actually bound: with PORT=0 the OS picks one, and a caller that did not choose it
 // (the tests spawn the server that way, and so does anyone running two instances on one box) has
 // no other way to learn it.
-server.listen(PORT, () => console.log(`gym-api on :${server.address().port} (rpID=${RP_ID}, origin=${ORIGIN})`));
+// LISTEN_HOST: the address to listen on, all of them unless set (deploy/render/start.mjs keeps
+// the API on 127.0.0.1, behind its own front door).
+const LISTEN_HOST = process.env.LISTEN_HOST || undefined;
+server.listen(PORT, LISTEN_HOST, () => console.log(`gym-api on :${server.address().port} (rpID=${RP_ID}, origin=${ORIGIN})`));
 
 // The server's own command for a locked-out owner or admin (#584, recover.js): asked over a local
 // socket only this process's user can open (admin-socket.js explains why not by editing db.json).
