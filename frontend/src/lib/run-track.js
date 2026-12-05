@@ -121,3 +121,20 @@ export function runActivity({ points, metres: m, movingSec, startedAt, day, titl
     ...(efforts && Object.keys(efforts).length ? { efforts } : {}),
   }
 }
+
+/** Where each whole km falls along a route of [{ lat, lng }]: [{ km, lat, lng }], for the map. */
+export function kmMarkers(points, max = 60) {
+  const out = []
+  let done = 0, next = 1000
+  for (let i = 1; i < points.length && out.length < max; i++) {
+    const a = points[i - 1], b = points[i]
+    const step = metres(a, b)
+    while (step > 0 && done + step >= next && out.length < max) {
+      const f = (next - done) / step
+      out.push({ km: next / 1000, lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f })
+      next += 1000
+    }
+    done += step
+  }
+  return out
+}

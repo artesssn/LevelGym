@@ -1,69 +1,96 @@
-// A run's route on an OpenStreetMap map (Leaflet). `points` is [{ lat, lng }]; with `live` the map
-// follows the last point as it grows, otherwise it fits the whole route. `interactive` off makes
-// a still card for the feed. `others` are more routes under it, each { points, color } (a duel
-// opponent's runs). Tiles are © OpenStreetMap contributors, credited on the map.
-import { useEffect, useRef } from 'react'
+// A run's route on a map (Leaflet), in LevelGym's look: a quiet dark base map so the route stands
+// out, a thick line with a dark outline, a green start, a chequered finish, a marker on each km,
+// and while running a pulsing dot where you are.
+//   points       the main route [{ lat, lng }] (your run), drawn in MY_COLOR
+//   others       more routes under it, each { points, color } (a duel opponent's runs; your other
+//                runs in a duel)
+//   live         follow the last point as the route grows (the run tracker)
+//   interactive  off: a still picture for the feed, no zoom buttons, no dragging
+// Base map © OpenStreetMap contributors, credited on the map.
+import { useEffect, useMemo, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { kmMarkers } from '../lib/run-track.js'
 
+// OpenStreetMap's own tiles (free, no key), turned into a quiet dark map by a CSS filter
+// (.rm-tiles in Level.css), so no other map provider or account is needed.
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
 export const MY_COLOR = '#39b8ff'
 export const RIVAL_COLORS = ['#ff9f0a', '#ff4d6d', '#bf5af2', '#30d158', '#ffd60a']
-const LINE = { color: MY_COLOR, weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }
+const OUTLINE = '#05070d'
 
-export default function RouteMap({ points = [], others = [], live = false, interactive = true, height = 240, className = '' }) {
-  const box = useRef(null), map = useRef(null), line = useRef(null), dot = useRef(null), start = useRef(null), followed = useRef(false), extra = useRef(null)
+const icon = (cls, html = '', size = 18) => L.divIcon({ className: 'rmk ' + cls, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
+const START = icon('rmk-start', '', 16)
+const FINISH = icon('rmk-finish', '', 18)
+const HERE = icon('rmk-here', '<span></span>', 22)
+const kmIcon = (n, color) => L.divIcon({ className: 'rmk rmk-km', html: `<span style="border-color:${color}">${n}</span>`, iconSize: [20, 20], iconAnchor: [10, 10] })
+
+/** Two polylines in one: a wide dark outline under the coloured line, so it reads on any street. */
+function drawLine(group, ll, color, weight = 5, opacity = 1) {
+  L.polyline(ll, { color: OUTLINE, weight: weight + 4, opacity: 0.85 * opacity, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(group)
+  return L.polyline(ll, { color, weight, opacity, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(group)
+}
+
+export default function RouteMap({ points = [], others = [], live = false, interactive = true, height = 240, className = '', kmMarks = true }) {
+  const box = useRef(null), map = useRef(null), mine = useRef(null), under = useRef(null), followed = useRef(false)
 
   useEffect(() => {
     const m = L.map(box.current, {
-      zoomControl: interactive, attributionControl: true, dragging: interactive, scrollWheelZoom: interactive,
+      zoomControl: false, attributionControl: true, dragging: interactive, scrollWheelZoom: false,
       doubleClickZoom: interactive, touchZoom: interactive, boxZoom: false, keyboard: interactive, tap: false,
+      zoomSnap: 1, fadeAnimation: true,
     })
-    L.tileLayer(TILES, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m)
+    if (interactive) L.control.zoom({ position: 'topright' }).addTo(m)
+    m.attributionControl.setPrefix(false)
+    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION, className: 'rm-tiles' }).addTo(m)
     m.setView([-15.78, -47.93], 3)
-    extra.current = L.layerGroup().addTo(m)
-    line.current = L.polyline([], LINE).addTo(m)
+    under.current = L.layerGroup().addTo(m)
+    mine.current = L.layerGroup().addTo(m)
     map.current = m
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => m.invalidateSize()) : null
     ro?.observe(box.current)
     return () => { ro?.disconnect(); m.remove(); map.current = null }
   }, [interactive])
 
-  // The other routes: redrawn when they change, under the main line.
+  const othersKey = useMemo(() => others.map(o => (o.color || '') + ':' + (o.points?.length || 0) + ':' + (o.points?.[0]?.lat ?? '')).join('|'), [others])
+
+  // Other routes, under yours: each with its outline, start and finish, in its colour.
   useEffect(() => {
-    const m = map.current
-    if (!m || !extra.current) return
-    extra.current.clearLayers()
-    const all = []
+    const m = map.current, g = under.current
+    if (!m || !g) return
+    g.clearLayers()
     for (const o of others) {
       const ll = (o.points || []).map(p => [p.lat, p.lng])
       if (ll.length < 2) continue
-      L.polyline(ll, { color: o.color || RIVAL_COLORS[0], weight: 4, opacity: 0.85, lineCap: 'round', lineJoin: 'round', dashArray: o.dashed ? '6 8' : null }).addTo(extra.current)
-      all.push(...ll)
+      drawLine(g, ll, o.color || RIVAL_COLORS[0], 4, 0.9)
+      if (!live) L.marker(ll[ll.length - 1], { icon: icon('rmk-end-dot', `<span style="background:${o.color || RIVAL_COLORS[0]}"></span>`, 12), interactive: false, keyboard: false }).addTo(g)
     }
-    line.current?.bringToFront()
-    if (!live && !points.length && all.length) m.fitBounds(L.latLngBounds(all), { padding: [18, 18], maxZoom: 17 })
-  }, [others, live, points.length])
+    if (!live && !points.length) {
+      const all = others.flatMap(o => (o.points || []).map(p => [p.lat, p.lng]))
+      if (all.length > 1) m.fitBounds(L.latLngBounds(all), { padding: [22, 22], maxZoom: 17 })
+    }
+  }, [othersKey, live, points.length])
 
+  // Your route: outline and line, km markers, start, and the finish (or where you are, live).
   useEffect(() => {
-    const m = map.current
-    if (!m) return
+    const m = map.current, g = mine.current
+    if (!m || !g) return
+    g.clearLayers()
     const ll = points.map(p => [p.lat, p.lng])
-    line.current.setLatLngs(ll)
     if (!ll.length) return
-    if (!start.current) start.current = L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#30d158', fillOpacity: 1 }).addTo(m)
-    else start.current.setLatLng(ll[0])
+    if (ll.length > 1) drawLine(g, ll, MY_COLOR, 5)
+    if (kmMarks && ll.length > 1) for (const k of kmMarkers(points)) L.marker([k.lat, k.lng], { icon: kmIcon(k.km, MY_COLOR), interactive: false, keyboard: false }).addTo(g)
+    L.marker(ll[0], { icon: START, interactive: false, keyboard: false }).addTo(g)
     const last = ll[ll.length - 1]
-    if (!dot.current) dot.current = L.circleMarker(last, { radius: 7, color: '#fff', weight: 3, fillColor: live ? '#39b8ff' : '#ff4d6d', fillOpacity: 1 }).addTo(m)
-    else dot.current.setLatLng(last)
+    L.marker(last, { icon: live ? HERE : FINISH, interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(g)
     if (live) {
       if (!followed.current) { m.setView(last, 17); followed.current = true } else m.panTo(last, { animate: true })
     } else if (ll.length > 1) {
       const rest = others.flatMap(o => (o.points || []).map(p => [p.lat, p.lng]))
-      m.fitBounds(L.latLngBounds(ll.concat(rest)), { padding: [18, 18], maxZoom: 17 })
-    }
-    else m.setView(last, 16)
-  }, [points, live])
+      m.fitBounds(L.latLngBounds(ll.concat(rest)), { padding: [22, 22], maxZoom: 17 })
+    } else m.setView(last, 16)
+  }, [points, live, kmMarks])
 
-  return <div ref={box} className={'route-map ' + className} style={{ height, borderRadius: 12, overflow: 'hidden', zIndex: 0 }} aria-label="Mapa da rota" role="img" />
+  return <div ref={box} className={'route-map' + (interactive ? '' : ' still') + (className ? ' ' + className : '')} style={{ height }} aria-label="Mapa da rota" role="img" />
 }

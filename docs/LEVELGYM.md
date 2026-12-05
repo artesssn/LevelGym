@@ -161,3 +161,13 @@ própria em gymvisual.com. Os detalhes estão em `NOTICE.md`.
 - **Durante a corrida** (`views/Run.jsx`): com um desafio de corrida ativo, os percursos do
   adversário aparecem no mapa ao vivo na cor dele, junto com o placar em km somando a corrida em
   andamento.
+
+## Visual do mapa (v3)
+
+- **Fundo:** os mapas do OpenStreetMap, gratuitos e sem chave, escurecidos e acinzentados por
+  CSS (`.rm-tiles` em `views/Level.css`), para a rota ficar em destaque.
+- **Rota:** linha grossa com contorno escuro (`drawLine`), largada verde, chegada quadriculada,
+  um marcador em cada km (`kmMarkers` em `run-track.js`) e, durante a corrida, um ponto azul
+  pulsando.
+- **Cards do feed:** o mapa aparece como uma imagem parada, sem botões de zoom. Nos mapas
+  interativos, os botões de zoom ficam no canto superior direito.

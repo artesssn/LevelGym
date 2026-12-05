@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { metres, accept, paceOf, fmtPace, fmtClock, simplify, encode, decode, splits, runActivity, MAX_ACCURACY } from './run-track.js'
+import { metres, accept, paceOf, fmtPace, fmtClock, simplify, encode, decode, splits, runActivity, kmMarkers, MAX_ACCURACY } from './run-track.js'
 
 const p = (lat, lng, t = 0, acc = 5) => ({ lat, lng, t, acc })
 
@@ -45,5 +45,16 @@ describe('run tracker', () => {
     const a = runActivity({ points: [p(0, 0), p(0, 0.01)], metres: 5123, movingSec: 1650, startedAt: 1, day: '2026-12-04' })
     expect(a).toMatchObject({ d: '2026-12-04', sport: 'run', min: 28, km: 5.12, sec: 1650, at: 1 })
     expect(decode(a.route).length).toBe(2)
+  })
+})
+
+describe('km markers', () => {
+  it('puts one on each whole km along the route', () => {
+    // 0.009° of latitude ≈ 1000.8 m: a 2.5 km line due north
+    const pts = [{ lat: 0, lng: 0 }, { lat: 0.0225, lng: 0 }]
+    const k = kmMarkers(pts)
+    expect(k.map(x => x.km)).toEqual([1, 2])
+    expect(k[0].lat).toBeCloseTo(0.009, 3)
+    expect(kmMarkers([{ lat: 0, lng: 0 }])).toEqual([])
   })
 })
