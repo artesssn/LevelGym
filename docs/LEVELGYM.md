@@ -164,8 +164,9 @@ própria em gymvisual.com. Os detalhes estão em `NOTICE.md`.
 
 ## Visual do mapa (v3)
 
-- **Fundo:** os mapas do OpenStreetMap, gratuitos e sem chave, escurecidos e acinzentados por
-  CSS (`.rm-tiles` em `views/Level.css`), para a rota ficar em destaque.
+- **Fundo:** os mapas do OpenStreetMap, gratuitos e sem chave, suavizados por CSS (filtro no
+  `.leaflet-tile-pane` em `views/Level.css`). O padrão é o claro; o botão ☀️/🌙 troca para o
+  escuro, e a escolha fica guardada no aparelho (`lg_map_style`).
 - **Rota:** linha grossa com contorno escuro (`drawLine`), largada verde, chegada quadriculada,
   um marcador em cada km (`kmMarkers` em `run-track.js`) e, durante a corrida, um ponto azul
   pulsando.

@@ -7,18 +7,37 @@
 //   live         follow the last point as the route grows (the run tracker)
 //   interactive  off: a still picture for the feed, no zoom buttons, no dragging
 // Base map © OpenStreetMap contributors, credited on the map.
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { kmMarkers } from '../lib/run-track.js'
 
-// OpenStreetMap's own tiles (free, no key), turned into a quiet dark map by a CSS filter
-// (.rm-tiles in Level.css), so no other map provider or account is needed.
+// OpenStreetMap's own tiles (free, no key), softened by a CSS filter (.map-light / .map-dark in
+// Level.css), so no other map provider or account is needed. Light is the default, easier to read
+// outdoors; the ☀️/🌙 button on the map switches, and every map follows the choice.
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
 export const MY_COLOR = '#39b8ff'
 export const RIVAL_COLORS = ['#ff9f0a', '#ff4d6d', '#bf5af2', '#30d158', '#ffd60a']
 const OUTLINE = '#05070d'
+
+const STYLE_KEY = 'lg_map_style'
+const readStyle = () => { try { return localStorage.getItem(STYLE_KEY) === 'dark' ? 'dark' : 'light' } catch { return 'light' } }
+function useMapStyle() {
+  const [style, setStyle] = useState(readStyle)
+  useEffect(() => {
+    const on = () => setStyle(readStyle())
+    window.addEventListener('lg-map-style', on)
+    return () => window.removeEventListener('lg-map-style', on)
+  }, [])
+  const toggle = () => {
+    const next = style === 'dark' ? 'light' : 'dark'
+    try { localStorage.setItem(STYLE_KEY, next) } catch { /* private mode: this map only */ }
+    setStyle(next)
+    window.dispatchEvent(new Event('lg-map-style'))
+  }
+  return [style, toggle]
+}
 
 const icon = (cls, html = '', size = 18) => L.divIcon({ className: 'rmk ' + cls, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
 const START = icon('rmk-start', '', 16)
@@ -34,6 +53,7 @@ function drawLine(group, ll, color, weight = 5, opacity = 1) {
 
 export default function RouteMap({ points = [], others = [], live = false, interactive = true, height = 240, className = '', kmMarks = true }) {
   const box = useRef(null), map = useRef(null), mine = useRef(null), under = useRef(null), followed = useRef(false)
+  const [style, toggle] = useMapStyle()
 
   useEffect(() => {
     const m = L.map(box.current, {
@@ -92,5 +112,9 @@ export default function RouteMap({ points = [], others = [], live = false, inter
     } else m.setView(last, 16)
   }, [points, live, kmMarks])
 
-  return <div ref={box} className={'route-map' + (interactive ? '' : ' still') + (className ? ' ' + className : '')} style={{ height }} aria-label="Mapa da rota" role="img" />
+  return <div className={'route-map-wrap map-' + style + (className ? ' ' + className : '')}>
+    <div ref={box} className={'route-map' + (interactive ? '' : ' still')} style={{ height }} aria-label="Mapa da rota" role="img" />
+    <button type="button" className="rm-style" onClick={e => { e.stopPropagation(); toggle() }}
+      aria-label={style === 'dark' ? 'Mapa claro' : 'Mapa escuro'} title={style === 'dark' ? 'Mapa claro' : 'Mapa escuro'}>{style === 'dark' ? '☀️' : '🌙'}</button>
+  </div>
 }
