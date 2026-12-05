@@ -16,6 +16,8 @@ import Icon from '../components/Icon.jsx'
 import { RankBadge, Bar } from '../components/LevelCard.jsx'
 import { Feed } from './Social.jsx'
 import { RunRecordsCard, AchievementsCard } from '../components/RunMedals.jsx'
+import RouteMap, { MY_COLOR, RIVAL_COLORS } from '../components/RouteMap.jsx'
+import { decode } from '../lib/run-track.js'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const ORDER = [1, 2, 3, 4, 5, 6, 0]
@@ -204,6 +206,20 @@ function ChallengeForm({ S, target, onDone, onCancel }) {
   </div>
 }
 
+/** A running duel's map: your runs in blue, theirs in their colour, inside the duel's days. */
+function DuelMap({ c, me, other }) {
+  const them = c.by === me ? c.vs : c.by
+  const lines = useMemo(() => [
+    ...(c.routes[them] || []).map(r => ({ points: decode(r.route), color: RIVAL_COLORS[0] })),
+    ...(c.routes[me] || []).map(r => ({ points: decode(r.route), color: MY_COLOR })),
+  ], [c, me, them])
+  if (!lines.length) return <p className="small muted" style={{ marginTop: 8 }}>{lt('No GPS runs in this duel yet. Runs recorded in LevelGym show up here on the map.')}</p>
+  return <div className="duel-map">
+    <div className="duel-legend"><span><i style={{ background: MY_COLOR }} />{lt('You')}</span><span><i style={{ background: RIVAL_COLORS[0] }} />{other}</span></div>
+    <RouteMap others={lines} height={220} interactive />
+  </div>
+}
+
 function ChallengeRow({ c, me, onAnswer }) {
   const k = KIND[c.kind] || KIND.volume
   const other = c.by === me ? c.vsName : c.byName
@@ -224,6 +240,7 @@ function ChallengeRow({ c, me, onAnswer }) {
       <div><span>{lt('You')}</span><Bar value={mine || 0} max={top} /><b>{fmtScore(c.kind, mine)} {lt(k.unit)}</b></div>
       <div><span>{other}</span><Bar value={theirs || 0} max={top} tone="foe" /><b>{fmtScore(c.kind, theirs)} {lt(k.unit)}</b></div>
     </div>}
+    {c.kind === 'run' && c.routes && <DuelMap c={c} me={me} other={other} />}
     {c.status === 'pending' && <div className="row" style={{ gap: 8, marginTop: 8 }}>
       {c.vs === me ? <>
         <Button size="sm" variant="primary" onClick={() => onAnswer(c.id, 'accept')}>{lt('Accept')}</Button>

@@ -150,3 +150,14 @@ própria em gymvisual.com. Os detalhes estão em `NOTICE.md`.
 - **Conquistas** (`lib/run-records.js`): primeira corrida; primeiros 5 km, 10 km, meia e
   maratona; 10 e 50 corridas; 50 e 100 km num mês; 100 e 500 km no total. São calculadas a
   partir das corridas, e nada fica guardado à parte.
+
+## Mapa dos desafios de corrida (v3)
+
+- **Na Arena:** num desafio de corrida, o servidor envia os percursos de GPS dos dois jogadores
+  dentro do período do desafio (`duelRoutes` em `api/arena/arena.js`, no máximo 12 por jogador).
+  Corridas iniciadas antes do aceite ficam de fora.
+- **Mapa do duelo:** os seus percursos aparecem em azul e os do adversário em laranja
+  (`RouteMap` com `others`).
+- **Durante a corrida** (`views/Run.jsx`): com um desafio de corrida ativo, os percursos do
+  adversário aparecem no mapa ao vivo na cor dele, junto com o placar em km somando a corrida em
+  andamento.

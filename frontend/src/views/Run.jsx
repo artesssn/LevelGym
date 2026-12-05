@@ -9,6 +9,9 @@ import { useUI } from '../store/useUI.js'
 import { accept, paceOf, fmtPace, fmtClock, splits, runActivity } from '../lib/run-track.js'
 import { isoOf, bestEfforts } from '../lib/leveling-core.js'
 import { MedalBanners, medalsIfSaved } from '../components/RunMedals.jsx'
+import { RIVAL_COLORS } from '../components/RouteMap.jsx'
+import { arenaOverview } from '../lib/arena-api.js'
+import { decode } from '../lib/run-track.js'
 import { lt } from '../lib/levelgym-text.js'
 import { fmtNum } from '../lib/format.js'
 import { Button } from '../components/ui.jsx'
@@ -33,6 +36,18 @@ function useWakeLock(on) {
   }, [on])
 }
 
+/** The running duels this run counts for: who, their colour on the map, km so far each. */
+function DuelStrip({ duels, km }) {
+  return <div className="lg-window duel-strip">
+    <div className="lg-sys">{lt('Running duel')}</div>
+    {duels.map(d => <div key={d.id} className="duel-row">
+      <span className="duel-legend"><span><i style={{ background: '#39b8ff' }} />{lt('You')} {fmtNum(Math.round((d.mine + km) * 100) / 100)} km</span>
+        <span><i style={{ background: d.color }} />{d.name} {fmtNum(d.theirs)} km</span></span>
+    </div>)}
+    <div className="small muted">{lt('Their routes are on the map in their colour.')}</div>
+  </div>
+}
+
 export default function Run() {
   const nav = useNavigate()
   const update = useStore(s => s.update)
@@ -41,6 +56,26 @@ export default function Run() {
   const [now, setNow] = useState(Date.now())
   const [gps, setGps] = useState({ state: 'wait', acc: null })
   const [title, setTitle] = useState('')
+  // Running duels in progress: the rivals' routes go on the map, each in its colour.
+  const user = useStore(s => s.user)
+  const [duels, setDuels] = useState([])
+  useEffect(() => {
+    if (!user || user.guest) return
+    let gone = false
+    arenaOverview().then(o => {
+      if (gone || !o?.challenges || !o.me) return
+      const me = o.me.id
+      const list = o.challenges.filter(c => c.kind === 'run' && c.status === 'active')
+      setDuels(list.map((c, i) => {
+        const them = c.by === me ? c.vs : c.by
+        return { id: c.id, name: c.by === me ? c.vsName : c.byName, color: RIVAL_COLORS[i % RIVAL_COLORS.length], mine: c.scores?.[me] ?? 0, theirs: c.scores?.[them] ?? 0,
+          lines: (c.routes?.[them] || []).map(r => ({ points: decode(r.route), color: RIVAL_COLORS[i % RIVAL_COLORS.length] })) }
+      }))
+    }).catch(() => {})
+    return () => { gone = true }
+  }, [user])
+  const rivalLines = useMemo(() => duels.flatMap(d => d.lines), [duels])
+
   const runRef = useRef(run)
   runRef.current = run
   const set = next => { runRef.current = next; setRun(next); keep(next.phase === 'idle' ? null : next) }
@@ -134,7 +169,8 @@ export default function Run() {
       <p>{lt('Your route on the map, distance, time and pace, live. Every km gives XP and counts for the daily quest and the Arena.')}</p>
       <p className="small muted">{lt('Keep the screen on and this page open while you run: in the browser the GPS stops when the phone locks.')}</p>
       <div className={'run-gps ' + gps.state}><Icon name={gps.state === 'good' ? 'check' : 'bolt'} /> {gpsLine}</div>
-      {gps.fix && <RouteMap points={[gps.fix]} live height={200} />}
+      {duels.length > 0 && <DuelStrip duels={duels} km={0} />}
+      {gps.fix && <RouteMap points={[gps.fix]} others={rivalLines} live height={200} />}
       <Button variant="primary" icon="play" onClick={start} disabled={!(gps.state === 'good' || gps.state === 'weak')} className="run-go">{lt('Start run')}</Button>
     </div>}
 
@@ -143,7 +179,8 @@ export default function Run() {
         {tiles}
         <div className={'run-gps ' + gps.state}>{run.phase === 'paused' ? lt('Paused') : gpsLine}</div>
       </div>
-      <div className="lg-window run-map-wrap"><RouteMap points={run.points.length ? run.points : gps.fix ? [gps.fix] : []} live height={300} /></div>
+      {duels.length > 0 && <DuelStrip duels={duels} km={run.metres / 1000} />}
+      <div className="lg-window run-map-wrap"><RouteMap points={run.points.length ? run.points : gps.fix ? [gps.fix] : []} others={rivalLines} live height={300} /></div>
       <div className="run-controls">
         {run.phase === 'running'
           ? <Button variant="tinted" icon="pause" onClick={pause}>{lt('Pause')}</Button>

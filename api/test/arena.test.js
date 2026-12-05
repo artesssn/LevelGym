@@ -87,3 +87,15 @@ test('the store survives a restart', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(dir, 'arena.json'), 'utf8'));
   assert.equal(raw.challenges.length, 1);
 });
+
+test('a running duel carries the routes of both players from its window', async () => {
+  const { arena, states, addMs } = setup();
+  const c = arena.challenge('a', { opponent: 'b', kind: 'run', days: 3 });
+  addMs(60000);
+  const on = arena.respond('b', { id: c.id, action: 'accept' });
+  states.a.activities = { r1: { d: on.from, sport: 'run', km: 3, min: 18, at: new Date(on.from + 'T12:00:00').getTime(), route: '_p~iF~ps|U' }, old: { d: on.from, sport: 'run', km: 9, min: 50, at: 1, route: '_p~iF~ps|U' } };
+  states.b.activities = { x: { d: on.from, sport: 'run', km: 2, min: 12, at: new Date(on.from + 'T13:00:00').getTime() } };
+  const v = arena.overview('a').challenges.find(x => x.id === c.id);
+  assert.deepEqual(v.routes.a.map(r => r.id), ['r1']);   // started before the accept: left out
+  assert.deepEqual(v.routes.b, []);                     // no GPS route
+});

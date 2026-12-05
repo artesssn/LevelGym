@@ -21,6 +21,19 @@ export const MAX_DAYS = 30;
 export const MAX_OPEN = 10;                // pending + active challenges one profile may hold
 const KEEP_DONE = 500;                     // finished challenges kept, newest first
 
+export const ROUTES_MAX = 12;
+/** The routes (encoded polylines) of one player's runs inside a duel's window, newest first. */
+export function duelRoutes(S, c) {
+  const acts = S && S.activities && typeof S.activities === 'object' ? Object.entries(S.activities) : [];
+  const nb = Number(c.notBefore) || 0;
+  return acts
+    .filter(([, a]) => a && a.sport === 'run' && typeof a.route === 'string' && a.route.length > 3 && a.route.length < 20000
+      && a.d >= c.from && a.d <= c.to && !(nb > 0 && Number(a.at) > 0 && Number(a.at) < nb))
+    .sort((x, y) => (Number(y[1].at) || 0) - (Number(x[1].at) || 0))
+    .slice(0, ROUTES_MAX)
+    .map(([id, a]) => ({ id, d: a.d, km: Number(a.km) || 0, route: a.route }));
+}
+
 export class ArenaError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
 }
@@ -102,6 +115,10 @@ export function createArena({ store, users, state, today, now = () => Date.now()
     if (c.status === 'active') {
       const S1 = state(c.by), S2 = state(c.vs);
       out.scores = { [c.by]: S1 ? arenaScore(S1, c, today(S1)) : 0, [c.vs]: S2 ? arenaScore(S2, c, today(S2)) : 0 };
+    }
+    // A running duel carries both players' GPS routes from its window, for the duel map.
+    if (c.kind === 'run' && (c.status === 'active' || c.status === 'done')) {
+      out.routes = { [c.by]: duelRoutes(state(c.by), c), [c.vs]: duelRoutes(state(c.vs), c) };
     }
     return out;
   }
