@@ -168,3 +168,32 @@
 .run-splits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 6px; }
 .run-splits li { background: rgba(255, 255, 255, .05); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; }
 .run-splits span { font-size: 11px; color: var(--lg-dim); }
+
+/* running records and medals */
+.rm-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-chip { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); }
+.rm-chip.p1 { border-color: rgba(255, 196, 0, .6); background: rgba(255, 196, 0, .12); }
+.rm-chip.p2 { border-color: rgba(200, 210, 225, .55); }
+.rm-chip.p3 { border-color: rgba(205, 127, 50, .6); }
+.rm-chip-p { color: var(--lg-dim); }
+.rm-banners { display: grid; gap: 8px; margin-bottom: 12px; }
+.rm-banner { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.rm-banner > div { display: flex; flex-direction: column; }
+.rm-banner.p1 { background: linear-gradient(90deg, rgba(255, 196, 0, .25), rgba(255, 196, 0, .05)); box-shadow: 0 0 16px rgba(255, 196, 0, .25); }
+.rm-banner-medal { font-size: 30px; line-height: 1; }
+.rm-dist { padding: 8px 0; border-top: 1px solid rgba(57, 184, 255, .14); display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: start; }
+.rm-dist:first-of-type { border-top: 0; }
+.rm-dist-name { font-weight: 800; padding-top: 2px; }
+.rm-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rm-top li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rm-top b { font-variant-numeric: tabular-nums; }
+.rm-ach { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rm-ach li { display: flex; gap: 12px; align-items: center; opacity: .55; }
+.rm-ach li.done { opacity: 1; }
+.rm-ach-icon { font-size: 26px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 255, 255, .06); filter: grayscale(1); }
+.rm-ach li.done .rm-ach-icon { filter: none; background: rgba(57, 184, 255, .18); box-shadow: 0 0 10px rgba(57, 184, 255, .3); }
+.rm-ach-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rm-more { margin-top: 10px; color: var(--lg-glow); font-weight: 700; }
+.rm-prof { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rm-prof li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; }
+.rm-prof b { font-variant-numeric: tabular-nums; }

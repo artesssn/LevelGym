@@ -135,3 +135,18 @@ própria em gymvisual.com. Os detalhes estão em `NOTICE.md`.
 - O crédito ao openGym fica só em Configurações → Sobre, porque a licença exige.
 - Depois de mudar o script inline do `index.html`, atualize o hash `sha256-…` na
   `CONTENT_SECURITY_POLICY` do `web/Dockerfile`.
+
+## Recordes e conquistas de corrida (v3)
+
+- **Distâncias:** 400 m, 1 km, 1 milha, 5 km, 10 km, meia maratona e maratona (`RUN_DISTANCES`
+  em `leveling-core.js`).
+- **Como uma corrida conta:** vale o trecho mais rápido de cada distância dentro dela. Ao salvar,
+  o app calcula isso com os tempos do GPS (`bestEfforts`) e guarda em `efforts`. Uma corrida sem
+  GPS conta o tempo total, se a distância dela tiver até 5% a mais que a distância do recorde.
+- **Medalhas** (`runMedals`): cada corrida é comparada com as anteriores. 🥇 é recorde pessoal,
+  🥈 é a 2ª melhor e 🥉 a 3ª. Aparecem no resumo da corrida, no feed e no perfil.
+- **XP:** bater um recorde anterior dá +100 XP, no máximo 3 por corrida. A primeira vez numa
+  distância não dá bônus.
+- **Conquistas** (`lib/run-records.js`): primeira corrida; primeiros 5 km, 10 km, meia e
+  maratona; 10 e 50 corridas; 50 e 100 km num mês; 100 e 500 km no total. São calculadas a
+  partir das corridas, e nada fica guardado à parte.

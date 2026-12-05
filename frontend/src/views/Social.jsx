@@ -15,6 +15,7 @@ import { Button, SearchField } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import RouteMap from '../components/RouteMap.jsx'
 import { RankBadge, Bar } from '../components/LevelCard.jsx'
+import { MedalChips, ProfileRecords } from '../components/RunMedals.jsx'
 
 const exName = e => e.name || (e.id ? exerciseNameFor(exOr(e.id)) : '')
 function when(d) {
@@ -66,6 +67,7 @@ export function ItemCard({ it, by, onOpenProfile }) {
         <div><span>{lt('Time')}</span><b>{fmtClock(it.sec || it.min * 60)}</b></div>
         <div><span>{lt('Avg pace')}</span><b>{fmtPace(it.pace)} /km</b></div>
       </div>
+      <MedalChips medals={it.medals} />
       {pts.length > 1 && <RouteMap points={pts} interactive={false} height={190} />}
     </article>
   }
@@ -196,6 +198,7 @@ export default function Profile() {
             {[['str', 'Strength'], ['end', 'Endurance'], ['agi', 'Agility'], ['vit', 'Vitality']].map(([k, n]) => <div key={k}><span>{lt(n)}</span><b>{p.stats[k]}</b></div>)}
           </div>
         </div>
+        <ProfileRecords records={p.runRecords} />
         {p.items.length === 0 && <div className="lg-window"><p className="small muted">{lt('No workouts or runs yet.')}</p></div>}
         {p.items.map(it => <ItemCard key={it.type + it.id} it={it} />)}
       </>}

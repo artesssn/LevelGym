@@ -15,6 +15,7 @@ import { Button, Segmented } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import { RankBadge, Bar } from '../components/LevelCard.jsx'
 import { Feed } from './Social.jsx'
+import { RunRecordsCard, AchievementsCard } from '../components/RunMedals.jsx'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const ORDER = [1, 2, 3, 4, 5, 6, 0]
@@ -131,6 +132,9 @@ function Status({ S, update }) {
         <div className="small muted">{lt(hint)}</div>
       </div>)}
     </div>
+
+    <RunRecordsCard S={S} />
+    <AchievementsCard S={S} />
 
     <div className="lg-window">
       <div className="lg-sys">{lt('Quest days')}</div>

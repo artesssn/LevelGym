@@ -113,10 +113,11 @@ export function splits(points) {
 }
 
 /** The S.activities entry a finished run becomes. */
-export function runActivity({ points, metres: m, movingSec, startedAt, day, title }) {
+export function runActivity({ points, metres: m, movingSec, startedAt, day, title, efforts }) {
   const route = encode(simplify(points, 4).slice(0, 4000))
   return {
     d: day, sport: 'run', min: Math.max(1, Math.round(movingSec / 60)), km: Math.round((m / 1000) * 100) / 100,
     at: startedAt, src: 'manual', title: title || '', sec: Math.round(movingSec), route,
+    ...(efforts && Object.keys(efforts).length ? { efforts } : {}),
   }
 }

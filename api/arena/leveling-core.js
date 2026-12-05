@@ -122,14 +122,98 @@ export function rowXp(S, row, bwKg) {
   return 0
 }
 
+/* ---------- runs: best efforts, records, medals ---------- */
+// The distances a run is measured over for records, like Strava's best efforts. A run counts for
+// every distance it covers, by its fastest stretch of that length (from the GPS track, saved as
+// `efforts` when the run is saved), not only by its whole length.
+export const RUN_DISTANCES = [
+  { key: '400m', m: 400 }, { key: '1k', m: 1000 }, { key: '1mi', m: 1609.34 }, { key: '5k', m: 5000 },
+  { key: '10k', m: 10000 }, { key: 'half', m: 21097.5 }, { key: 'marathon', m: 42195 },
+]
+const RUN_KEYS = new Set(RUN_DISTANCES.map(x => x.key))
+
+/**
+ * The fastest time (seconds) over each distance in a track of [{ t (ms), m (metres so far) }],
+ * the start of each stretch found between two points by straight-line interpolation.
+ */
+export function bestEfforts(points) {
+  const pts = (Array.isArray(points) ? points : []).filter(p => p && Number.isFinite(p.t) && Number.isFinite(p.m))
+  const out = {}
+  if (pts.length < 2) return out
+  for (const { key, m: D } of RUN_DISTANCES) {
+    if (pts[pts.length - 1].m - pts[0].m < D) continue
+    let best = Infinity, i = 0
+    for (let j = 1; j < pts.length; j++) {
+      const target = pts[j].m - D
+      if (target < pts[0].m) continue
+      while (i + 1 < j && pts[i + 1].m <= target) i++
+      const a = pts[i], b = pts[i + 1]
+      const span = b.m - a.m
+      const tStart = span > 0 ? a.t + ((target - a.m) / span) * (b.t - a.t) : a.t
+      const sec = (pts[j].t - tStart) / 1000
+      if (sec > 0 && sec < best) best = sec
+    }
+    if (Number.isFinite(best)) out[key] = Math.round(best)
+  }
+  return out
+}
+
 /** One activity (S.activities) read back, or null for a removed or empty one. */
-export function readActivity(a) {
+export function readActivity(a, id = '') {
   if (!isMap(a) || !isIso(a.d)) return null
   const min = Math.max(0, num(a.min)), km = Math.max(0, num(a.km))
   if (!(min > 0) && !(km > 0)) return null
-  return { d: a.d, sport: typeof a.sport === 'string' ? a.sport : 'other', min, km, at: num(a.at) || 0 }
+  const efforts = {}
+  if (isMap(a.efforts)) for (const k in a.efforts) if (RUN_KEYS.has(k) && num(a.efforts[k]) > 0) efforts[k] = num(a.efforts[k])
+  return { id: String(id), d: a.d, sport: typeof a.sport === 'string' ? a.sport : 'other', min, km, sec: num(a.sec) > 0 ? num(a.sec) : min * 60, at: num(a.at) || 0, efforts }
 }
-export const activitiesOf = S => (isMap(S && S.activities) ? Object.values(S.activities) : []).map(readActivity).filter(Boolean)
+export const activitiesOf = S => (isMap(S && S.activities) ? Object.entries(S.activities) : []).map(([id, a]) => readActivity(a, id)).filter(Boolean)
+
+/**
+ * The best efforts of one run (from readActivity): the ones saved from its GPS track, and for a
+ * run with no track (typed in, or older), its whole time for a distance its length matches
+ * (up to 5% over, scaled down to the exact distance).
+ */
+export function effortsOf(a) {
+  if (!a || a.sport !== 'run') return {}
+  const out = { ...(a.efforts || {}) }
+  const metres = a.km * 1000
+  if (a.sec > 0 && metres > 0) {
+    for (const { key, m: D } of RUN_DISTANCES) {
+      if (out[key] || metres < D || metres > D * 1.05) continue
+      out[key] = Math.round(a.sec * (D / metres))
+    }
+  }
+  return out
+}
+
+const byTime = (x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : (x.at || 0) - (y.at || 0) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+export const runsOf = S => activitiesOf(S).filter(a => a.sport === 'run').sort(byTime)
+
+/**
+ * Medals and records of a profile's runs. Each run is ranked, for each distance, against the runs
+ * before it (as Strava does it when the run is uploaded): 1 is a personal record, 2 and 3 the
+ * second and third best so far.
+ *   byId: { [activity id]: [{ key, sec, place }] }   records: { [key]: [{ id, d, sec }] } top 3
+ */
+export function runMedals(S) {
+  const seen = {}, byId = {}
+  for (const r of runsOf(S)) {
+    const ef = effortsOf(r), medals = []
+    for (const { key } of RUN_DISTANCES) {
+      const sec = ef[key]
+      if (!(sec > 0)) continue
+      const prior = seen[key] || (seen[key] = [])
+      const place = prior.filter(p => p.sec < sec).length + 1
+      if (place <= 3) medals.push({ key, sec, place })
+      prior.push({ id: r.id, d: r.d, sec })
+    }
+    if (medals.length) byId[r.id] = medals
+  }
+  const records = {}
+  for (const key in seen) records[key] = seen[key].slice().sort((a, b) => a.sec - b.sec || (a.d < b.d ? -1 : 1)).slice(0, 3)
+  return { byId, records }
+}
 
 /** The XP of one activity: a run pays most per km, other sport by the minute. */
 export function activityXp(a) {
@@ -179,6 +263,7 @@ function dayLog(S) {
     if (d) at(d).workouts.push(w)
   }
   for (const a of activitiesOf(S)) at(a.d).activities.push(a)
+  for (const v of days.values()) v.activities.sort(byTime)
   return days
 }
 
@@ -195,6 +280,7 @@ export function computeLevel(S, today = isoOf(Date.now())) {
   const logged = [...log.keys()].sort()
   const first = [logged[0], start].filter(Boolean).sort()[0] || today
   const best = {}            // exercise id -> best e1RM kg so far
+  const runBest = {}         // distance key -> best seconds so far
   const xpByDay = {}
   const pts = { str: 0, end: 0, agi: 0, vit: 0 }
   let xp = 0, xpLost = 0, streak = 0, bestStreak = 0, penalty = null
@@ -240,6 +326,15 @@ export function computeLevel(S, today = isoOf(Date.now())) {
       }
       for (const a of entry.activities) {
         raw += activityXp(a)
+        // A new running record (beating an earlier best, not the first time) pays like a lifting one.
+        if (a.sport === 'run') {
+          let prs = 0
+          const ef = effortsOf(a)
+          for (const k in ef) {
+            if (runBest[k] > 0 && ef[k] < runBest[k] && prs < XP.prMax) { prs++; raw += XP.pr }
+            if (!(runBest[k] <= ef[k])) runBest[k] = ef[k]
+          }
+        }
         if (a.sport === 'run') { have.km += a.km; pts.agi += a.km }
         else pts.end += a.min / 10
       }

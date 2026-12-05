@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   computeLevel, levelOf, rankOf, xpToNext, rowXp, activityXp, arenaScore, eloAfter, questDays, addDays,
-  questNeed, penaltyNeed, bodyweightKgOn, e1rmKg, XP,
+  questNeed, penaltyNeed, bodyweightKgOn, e1rmKg, XP, bestEfforts, effortsOf, runMedals,
 } from './leveling-core.js'
 
 const set = (w, r, extra = {}) => ({ w, r, done: true, ...extra })
@@ -159,5 +159,61 @@ describe('helpers', () => {
   })
   it('adds days across months', () => {
     expect(addDays('2026-11-30', 2)).toBe('2026-12-02')
+  })
+})
+
+describe('running records', () => {
+  // A steady track: `pace` seconds per km, a point every 50 m.
+  const track = (km, pace, t0 = 0, fast = null) => {
+    const pts = []
+    let t = t0
+    for (let m = 0; m <= km * 1000 + 1e-9; m += 50) {
+      pts.push({ m, t })
+      const p = fast && m >= fast.from && m < fast.to ? fast.pace : pace
+      t += (p * 50 / 1000) * 1000
+    }
+    return pts
+  }
+  const run = (d, km, sec, extra = {}) => ({ d, sport: 'run', km, min: Math.round(sec / 60), sec, at: new Date(d + 'T07:00:00').getTime(), ...extra })
+
+  it('finds the fastest stretch of each distance in a track', () => {
+    const e = bestEfforts(track(6, 360, 0, { from: 2000, to: 3000, pace: 240 }))
+    expect(e['1k']).toBe(240)
+    expect(e['5k']).toBe(4 * 360 + 240)
+    expect(e['10k']).toBeUndefined()
+    expect(bestEfforts([])).toEqual({})
+  })
+  it('a run with no track counts its whole time when its length matches', () => {
+    expect(effortsOf({ sport: 'run', km: 5.1, sec: 1530, efforts: {} })).toEqual({ '5k': 1500 })
+    expect(effortsOf({ sport: 'run', km: 5.5, sec: 1650, efforts: {} })).toEqual({})
+    expect(effortsOf({ sport: 'ride', km: 5, sec: 900, efforts: {} })).toEqual({})
+  })
+  it('ranks each run against the earlier ones: record, second, third', () => {
+    const S = base({ activities: {
+      a: run('2026-11-01', 5, 1800),
+      b: run('2026-11-05', 5, 1700),
+      c: run('2026-11-09', 5, 1750),
+      d: run('2026-11-12', 5, 1780),
+      e: run('2026-11-15', 5, 1900),
+    } })
+    const { byId, records } = runMedals(S)
+    expect(byId.a).toEqual([{ key: '5k', sec: 1800, place: 1 }])
+    expect(byId.b).toEqual([{ key: '5k', sec: 1700, place: 1 }])
+    expect(byId.c).toEqual([{ key: '5k', sec: 1750, place: 2 }])
+    expect(byId.d).toEqual([{ key: '5k', sec: 1780, place: 3 }])
+    expect(byId.e).toBeUndefined()
+    expect(records['5k'].map(r => r.id)).toEqual(['b', 'c', 'd'])
+  })
+  it('uses the saved GPS efforts, so a long run sets short records', () => {
+    const S = base({ activities: { x: run('2026-11-01', 8, 2880, { efforts: { '1k': 300, '5k': 1650, bogus: 1 } }) } })
+    expect(runMedals(S).byId.x.map(m => m.key)).toEqual(['1k', '5k'])
+  })
+  it('a beaten running record pays XP, the first time does not', () => {
+    const one = base({ activities: { a: run('2026-11-01', 5, 1800) } })
+    const two = base({ activities: { a: run('2026-11-01', 5, 1800), b: run('2026-11-02', 5, 1700) } })
+    const slower = base({ activities: { a: run('2026-11-01', 5, 1800), b: run('2026-11-02', 5, 1900) } })
+    const L1 = computeLevel(one, '2026-11-03'), L2 = computeLevel(two, '2026-11-03'), L3 = computeLevel(slower, '2026-11-03')
+    expect(L2.xpByDay['2026-11-02'] - L3.xpByDay['2026-11-02']).toBe(XP.pr + activityXp({ sport: 'run', km: 5, min: 28 }) - activityXp({ sport: 'run', km: 5, min: 32 }))
+    expect(L1.xpByDay['2026-11-01']).toBe(activityXp({ sport: 'run', km: 5, min: 30 }))
   })
 })

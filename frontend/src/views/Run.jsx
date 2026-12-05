@@ -7,7 +7,8 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { accept, paceOf, fmtPace, fmtClock, splits, runActivity } from '../lib/run-track.js'
-import { isoOf } from '../lib/leveling-core.js'
+import { isoOf, bestEfforts } from '../lib/leveling-core.js'
+import { MedalBanners, medalsIfSaved } from '../components/RunMedals.jsx'
 import { lt } from '../lib/levelgym-text.js'
 import { fmtNum } from '../lib/format.js'
 import { Button } from '../components/ui.jsx'
@@ -35,6 +36,7 @@ function useWakeLock(on) {
 export default function Run() {
   const nav = useNavigate()
   const update = useStore(s => s.update)
+  const S = useStore(s => s.S)
   const [run, setRun] = useState(() => { const r = load(); return r && r.phase !== 'idle' ? r : fresh() })
   const [now, setNow] = useState(Date.now())
   const [gps, setGps] = useState({ state: 'wait', acc: null })
@@ -99,7 +101,7 @@ export default function Run() {
   const save = () => {
     const r = runRef.current
     if (r.metres < 50) { useUI.getState().toast(lt('Too short to save: run at least 50 m.')); return }
-    const a = runActivity({ points: r.points, metres: r.metres, movingSec: r.accum / 1000, startedAt: r.startedAt, day: isoOf(r.startedAt), title: title.trim() })
+    const a = runActivity({ points: r.points, metres: r.metres, movingSec: r.accum / 1000, startedAt: r.startedAt, day: isoOf(r.startedAt), title: title.trim(), efforts: bestEfforts(r.points) })
     const id = 'lgrun-' + r.startedAt.toString(36)
     update(s => { s.activities = { ...(s.activities || {}), [id]: { ...a, _ts: Date.now() } } })
     set(fresh())
@@ -108,6 +110,8 @@ export default function Run() {
   }
 
   const km = run.metres / 1000
+  // The records this run sets, against the runs already saved (shown before it is saved).
+  const doneMedals = useMemo(() => (run.phase === 'done' ? medalsIfSaved(S, bestEfforts(run.points)) : []), [run.phase, run.points, S])
   const gpsLine = {
     wait: lt('Looking for GPS…'), good: lt('GPS ready · ±{m} m', { m: gps.acc }), weak: lt('Weak GPS signal · ±{m} m. Go somewhere open.', { m: gps.acc ?? '?' }),
     denied: lt('Location is blocked. Allow it for this site in the browser settings.'), none: lt('This browser has no GPS.'),
@@ -151,6 +155,7 @@ export default function Run() {
     {run.phase === 'done' && <>
       <div className="lg-window">
         <div className="lg-sys">{lt('Run summary')}</div>
+        <MedalBanners medals={doneMedals} />
         {tiles}
         {run.points.length > 1 && <RouteMap points={run.points} height={260} />}
         {splits(run.points).length > 0 && <>

@@ -76,5 +76,7 @@ test('a profile has level, totals, Arena numbers and the latest items', () => {
   assert.deepEqual(p.totals, { workouts: 0, runs: 1, km: 5, volume: 0 });
   assert.equal(p.rating, 1016);
   assert.equal(p.items[0].route, 'abc');
+  assert.deepEqual(p.items[0].medals, [{ key: '5k', sec: 1620, place: 1 }]);
+  assert.deepEqual(p.runRecords['5k'], { id: 'r1', d: '2026-12-03', sec: 1620 });
   assert.throws(() => social.profile('a', 'c'), { code: 'no-player' });
 });

@@ -7,7 +7,7 @@
  * Friends are people who follow each other. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { computeLevel, levelGymOn, workoutDayOf, isoOf } from './leveling-core.js';
+import { computeLevel, levelGymOn, workoutDayOf, isoOf, runMedals } from './leveling-core.js';
 
 export const FOLLOW_MAX = 1000;
 const FEED_DAYS = 30, FEED_MAX = 60, PROFILE_ITEMS = 12;
@@ -83,7 +83,7 @@ export function runCard(id, a) {
   };
 }
 
-function itemsOf(S, sinceDay) {
+function itemsOf(S, sinceDay, medals = runMedals(S).byId) {
   const out = [];
   for (const w of Array.isArray(S && S.workouts) ? S.workouts : []) {
     if (!isMap(w) || !Array.isArray(w.entries)) continue;
@@ -94,7 +94,7 @@ function itemsOf(S, sinceDay) {
   }
   for (const [id, a] of Object.entries(isMap(S && S.activities) ? S.activities : {})) {
     const c = runCard(id, a);
-    if (c && !(sinceDay && c.d < sinceDay)) out.push(c);
+    if (c && !(sinceDay && c.d < sinceDay)) out.push(medals[id] ? { ...c, medals: medals[id] } : c);
   }
   return out.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.at - a.at));
 }
@@ -133,7 +133,8 @@ export function createSocial({ store, users, state, today, arena = null, now = (
       if (!S) throw new SocialError(404, 'no-player', 'that player is not on LevelGym');
       const data = store.read();
       const L = computeLevel(S, today(S));
-      const all = itemsOf(S, null);
+      const rm = runMedals(S);
+      const all = itemsOf(S, null, rm.byId);
       const workouts = all.filter(x => x.type === 'workout'), runs = all.filter(x => x.type === 'run');
       return {
         ...card(data, me, u, S), me: u.id === me,
@@ -142,6 +143,7 @@ export function createSocial({ store, users, state, today, arena = null, now = (
         totals: { workouts: workouts.length, runs: runs.length, km: Math.round(runs.reduce((n, r) => n + r.km, 0) * 10) / 10, volume: workouts.reduce((n, w) => n + w.volume, 0) },
         rating: arena ? arena.rating(u.id) : null, record: arena ? arena.record(u.id) : null,
         items: all.slice(0, PROFILE_ITEMS),
+        runRecords: Object.fromEntries(Object.entries(rm.records).map(([k, list]) => [k, list[0]])),
       };
     },
 
