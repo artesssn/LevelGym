@@ -172,3 +172,21 @@ própria em gymvisual.com. Os detalhes estão em `NOTICE.md`.
   pulsando.
 - **Cards do feed:** o mapa aparece como uma imagem parada, sem botões de zoom. Nos mapas
   interativos, os botões de zoom ficam no canto superior direito.
+
+## Caminhada, pedal, esteira e tela desligada (v4)
+
+- **Tipos** (`MODES` em `views/Run.jsx`): corrida, caminhada e pedal usam o GPS; a esteira usa só
+  o cronômetro, e no fim a pessoa digita os km. A esteira é salva como corrida
+  (`sport: 'run', indoor: true`, sem rota), então conta para XP, missões, recordes (pelo tempo
+  total) e Arena. Um ritmo mais rápido que 2:30/km é recusado como erro de digitação.
+- **XP:** caminhada vale 12 XP por km mais 1 por minuto; o pedal continua 8 XP por km mais 1 por
+  minuto. Recordes e Arena valem só para corrida.
+- **Tela desligada:** no navegador, o celular para o GPS quando a tela apaga. Um ponto que chega
+  depois de 20 s ou mais sem GPS começa um trecho novo (`gap`). A rota é guardada como uma
+  polyline por trecho, separadas por espaço (`encode`/`decode`), e o mapa desenha a falha como
+  linha cinza tracejada. A distância da falha conta em linha reta se a velocidade for possível
+  para a atividade (`MAX_SPEED_BY`).
+- **Modo bolso:** uma tela preta com os números que mantém a tela ligada (Wake Lock) e, com ela,
+  o GPS. Para sair, segure o dedo por 1 segundo.
+- **Para gravar de verdade com a tela bloqueada** é preciso o app nativo (APK com GPS em segundo
+  plano).

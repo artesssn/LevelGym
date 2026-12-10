@@ -32,7 +32,7 @@ export const XP = {
   setBase: 5, setRel: 4, setCap: 40, bodyweightRep: 2, timedPerSec: 1 / 6, timedCap: 30,
   cardioMin: 3, cardioKm: 15, cardioCap: 300, carryPerM: 1 / 20, carryCap: 40,
   workoutBonus: 50, workoutCap: 1500, pr: 100, prMax: 3,
-  runKm: 30, runMin: 1, runMinNoKm: 4, rideKm: 8, rideMin: 1, swimMin: 5, sportMin: 2, activityCap: 600,
+  runKm: 30, runMin: 1, runMinNoKm: 4, walkKm: 12, walkMin: 1, rideKm: 8, rideMin: 1, swimMin: 5, sportMin: 2, activityCap: 600,
   dayCap: 2500, questBonus: 30, streakStep: 10, streakMax: 10,
 }
 export const ARENA_KINDS = ['volume', 'strength', 'frequency', 'xp', 'run']
@@ -219,6 +219,7 @@ export function runMedals(S) {
 export function activityXp(a) {
   let xp
   if (a.sport === 'run') xp = a.km > 0 ? a.km * XP.runKm + a.min * XP.runMin : a.min * XP.runMinNoKm
+  else if (a.sport === 'walk') xp = a.km > 0 ? a.km * XP.walkKm + a.min * XP.walkMin : a.min * XP.sportMin
   else if (a.sport === 'ride') xp = a.km * XP.rideKm + a.min * XP.rideMin
   else if (a.sport === 'swim') xp = a.min * XP.swimMin
   else xp = a.min * XP.sportMin

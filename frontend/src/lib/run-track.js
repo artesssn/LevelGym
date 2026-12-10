@@ -15,20 +15,37 @@ export function metres(a, b) {
 export const MAX_ACCURACY = 35     // m: a fix less sure than this is ignored
 export const MIN_STEP = 3          // m: closer than this to the last point is jitter while standing
 export const MAX_SPEED = 12        // m/s (43 km/h): faster than any runner, so a jump
+export const GAP_SEC = 20          // s with no fix: the GPS stopped (screen off, tunnel), what follows is a new stretch
+// The fastest plausible speed (m/s) per kind of activity; anything faster between two fixes is a jump.
+export const MAX_SPEED_BY = { run: MAX_SPEED, walk: 7, ride: 25 }
 
 /**
  * Whether a new fix joins the track, given the last kept point.
- * fix = { lat, lng, acc, t } (t in ms). Returns { keep, step } with step the metres it adds.
+ * fix = { lat, lng, acc, t } (t in ms). Returns { keep, step, gap } with step the metres it adds.
+ * After GAP_SEC or more with no fix (the phone stopped the GPS when the screen went off), the fix
+ * starts a new stretch (gap: true): the straight line to it is counted, as the least you covered,
+ * but drawn as a gap, not as a road you ran.
  */
-export function accept(last, fix) {
-  if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lng)) return { keep: false, step: 0 }
-  if (fix.acc > MAX_ACCURACY) return { keep: false, step: 0 }
-  if (!last) return { keep: true, step: 0 }
+export function accept(last, fix, maxSpeed = MAX_SPEED) {
+  if (!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lng)) return { keep: false, step: 0, gap: false }
+  if (fix.acc > MAX_ACCURACY) return { keep: false, step: 0, gap: false }
+  if (!last) return { keep: true, step: 0, gap: false }
   const step = metres(last, fix)
-  if (step < MIN_STEP) return { keep: false, step: 0 }
   const dt = (fix.t - last.t) / 1000
-  if (dt > 0 && step / dt > MAX_SPEED) return { keep: false, step: 0 }
-  return { keep: true, step }
+  if (dt >= GAP_SEC) return { keep: true, step: step / dt <= maxSpeed ? step : 0, gap: true }
+  if (step < MIN_STEP) return { keep: false, step: 0, gap: false }
+  if (dt > 0 && step / dt > maxSpeed) return { keep: false, step: 0, gap: false }
+  return { keep: true, step, gap: false }
+}
+
+/** A track cut into its stretches: a point with gap: true starts a new one. */
+export function stretches(points) {
+  const out = []
+  for (const p of points) {
+    if (!out.length || p.gap) out.push([])
+    out[out.length - 1].push(p)
+  }
+  return out
 }
 
 /** Seconds per km, or 0. */
@@ -73,8 +90,12 @@ function encNum(v) {
   while (n >= 0x20) { out += String.fromCharCode((0x20 | (n & 0x1f)) + 63); n >>= 5 }
   return out + String.fromCharCode(n + 63)
 }
-/** Encoded polyline of [{ lat, lng }]. */
+/** Encoded polyline of [{ lat, lng }]; a track with gaps becomes one polyline per stretch, joined by spaces. */
 export function encode(points) {
+  if (points.some((p, i) => i > 0 && p.gap)) return stretches(points).map(encodeOne).join(' ')
+  return encodeOne(points)
+}
+function encodeOne(points) {
   let lat = 0, lng = 0, out = ''
   for (const p of points) {
     const a = Math.round(p.lat * 1e5), b = Math.round(p.lng * 1e5)
@@ -83,10 +104,14 @@ export function encode(points) {
   }
   return out
 }
-/** [{ lat, lng }] from an encoded polyline; [] for anything unreadable. */
+/** [{ lat, lng }] from an encoded polyline (stretches joined by spaces: gap: true on each new one); [] for anything unreadable. */
 export function decode(str) {
+  if (typeof str !== 'string') return []
+  if (str.includes(' ')) return str.split(' ').filter(Boolean).flatMap((part, i) => decodeOne(part).map((p, j) => (i > 0 && j === 0 ? { ...p, gap: true } : p)))
+  return decodeOne(str)
+}
+function decodeOne(str) {
   const out = []
-  if (typeof str !== 'string') return out
   let i = 0, lat = 0, lng = 0
   const next = () => {
     let shift = 0, res = 0, b
@@ -113,11 +138,13 @@ export function splits(points) {
 }
 
 /** The S.activities entry a finished run becomes. */
-export function runActivity({ points, metres: m, movingSec, startedAt, day, title, efforts }) {
-  const route = encode(simplify(points, 4).slice(0, 4000))
+export function runActivity({ points, metres: m, movingSec, startedAt, day, title, efforts, sport = 'run', indoor = false }) {
+  // Each stretch simplified on its own, so a gap never gets smoothed into a road.
+  const simple = stretches(points).flatMap(part => simplify(part, 4).map((p, i) => (i === 0 && part[0].gap ? { ...p, gap: true } : p)))
+  const route = points.length > 1 ? encode(simple.slice(0, 4000)) : ''
   return {
-    d: day, sport: 'run', min: Math.max(1, Math.round(movingSec / 60)), km: Math.round((m / 1000) * 100) / 100,
-    at: startedAt, src: 'manual', title: title || '', sec: Math.round(movingSec), route,
+    d: day, sport, ...(indoor ? { indoor: true } : {}), min: Math.max(1, Math.round(movingSec / 60)), km: Math.round((m / 1000) * 100) / 100,
+    at: startedAt, src: 'manual', title: title || '', sec: Math.round(movingSec), ...(route ? { route } : {}),
     ...(efforts && Object.keys(efforts).length ? { efforts } : {}),
   }
 }

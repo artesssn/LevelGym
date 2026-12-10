@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { metres, accept, paceOf, fmtPace, fmtClock, simplify, encode, decode, splits, runActivity, kmMarkers, MAX_ACCURACY } from './run-track.js'
+import { metres, accept, paceOf, fmtPace, fmtClock, simplify, encode, decode, splits, runActivity, kmMarkers, stretches, MAX_ACCURACY } from './run-track.js'
 
 const p = (lat, lng, t = 0, acc = 5) => ({ lat, lng, t, acc })
 
@@ -9,7 +9,7 @@ describe('run tracker', () => {
     expect(metres(p(-23.55, -46.63), p(-23.55, -46.63))).toBe(0)
   })
   it('keeps good fixes, drops vague ones, jitter and jumps', () => {
-    expect(accept(null, p(0, 0))).toEqual({ keep: true, step: 0 })
+    expect(accept(null, p(0, 0))).toEqual({ keep: true, step: 0, gap: false })
     expect(accept(null, p(0, 0, 0, MAX_ACCURACY + 1)).keep).toBe(false)
     expect(accept(p(0, 0, 0), p(0, 0.00001, 1000)).keep).toBe(false)            // ~1 m
     const ok = accept(p(0, 0, 0), p(0, 0.0001, 5000))                            // ~11 m in 5 s
@@ -56,5 +56,38 @@ describe('km markers', () => {
     expect(k.map(x => x.km)).toEqual([1, 2])
     expect(k[0].lat).toBeCloseTo(0.009, 3)
     expect(kmMarkers([{ lat: 0, lng: 0 }])).toEqual([])
+  })
+})
+
+describe('GPS gaps (screen off)', () => {
+  const p = (lat, lng, t) => ({ lat, lng, t, acc: 5 })
+  it('a fix after a long silence starts a new stretch, counted as a straight line when plausible', () => {
+    const r = accept(p(0, 0, 0), p(0, 0.01, 300e3))           // 1.1 km in 5 minutes
+    expect(r.keep).toBe(true)
+    expect(r.gap).toBe(true)
+    expect(r.step).toBeCloseTo(1112, -1)
+    const far = accept(p(0, 0, 0), p(0, 0.2, 30e3))            // 22 km in 30 s: kept as a gap, not counted
+    expect(far).toMatchObject({ keep: true, gap: true, step: 0 })
+  })
+  it('the speed limit follows the activity', () => {
+    expect(accept(p(0, 0, 0), p(0, 0.0002, 1000), 25).keep).toBe(true)   // 22 m/s on a bike
+    expect(accept(p(0, 0, 0), p(0, 0.0002, 1000), 12).keep).toBe(false)  // not running
+  })
+  it('stretches round-trip through the stored route', () => {
+    const pts = [p(0, 0), p(0, 0.001), { ...p(0, 0.01), gap: true }, p(0, 0.011)]
+    const s = encode(pts)
+    expect(s.split(' ').length).toBe(2)
+    const back = decode(s)
+    expect(back.map(x => !!x.gap)).toEqual([false, false, true, false])
+    expect(stretches(back).length).toBe(2)
+    expect(decode(encode([p(0, 0), p(0, 0.001)])).some(x => x.gap)).toBe(false)
+  })
+  it('a run with a gap keeps it when saved; a treadmill run has no route', () => {
+    const pts = [p(0, 0, 0), p(0, 0.001, 30e3), { ...p(0, 0.01, 400e3), gap: true }, p(0, 0.011, 430e3)]
+    const a = runActivity({ points: pts, metres: 1300, movingSec: 430, startedAt: 1, day: '2026-12-10' })
+    expect(decode(a.route).filter(x => x.gap).length).toBe(1)
+    const t = runActivity({ points: [], metres: 5000, movingSec: 1650, startedAt: 1, day: '2026-12-10', indoor: true, title: 'Esteira' })
+    expect(t).toMatchObject({ sport: 'run', indoor: true, km: 5, sec: 1650 })
+    expect(t.route).toBeUndefined()
   })
 })

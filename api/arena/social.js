@@ -72,12 +72,13 @@ export function workoutCard(S, w) {
 }
 
 /** One run (an activity with sport 'run', from the GPS tracker or typed in) as the feed shows it. */
+export const TRACKED = new Set(['run', 'walk', 'ride']);
 export function runCard(id, a) {
-  if (!isMap(a) || a.sport !== 'run' || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.d || ''))) return null;
+  if (!isMap(a) || !TRACKED.has(a.sport) || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.d || ''))) return null;
   const km = num(a.km), min = num(a.min), sec = num(a.sec) > 0 ? Math.round(num(a.sec)) : min * 60;
   if (!(km > 0) && !(min > 0)) return null;
   return {
-    type: 'run', id: String(id), d: a.d, at: num(a.at) || num(a._ts) || 0, title: typeof a.title === 'string' ? a.title.slice(0, 80) : '',
+    type: 'run', sport: a.sport, ...(a.indoor === true ? { indoor: true } : {}), id: String(id), d: a.d, at: num(a.at) || num(a._ts) || 0, title: typeof a.title === 'string' ? a.title.slice(0, 80) : '',
     km: Math.round(km * 100) / 100, min, sec, ...(km > 0 && sec > 0 ? { pace: Math.round(sec / km) } : {}),
     ...(typeof a.route === 'string' && a.route.length < 20000 ? { route: a.route } : {}),
   };

@@ -39,8 +39,10 @@ test('a workout card counts done work sets, volume and the best set', () => {
 
 test('a run card has pace and keeps its route', () => {
   assert.equal(runCard('r', { d: day, sport: 'run', km: 0.2, min: 1, sec: 80 }).pace, 400);
-  assert.deepEqual(runCard('r', { d: day, sport: 'run', km: 5, min: 25, route: 'xyz' }), { type: 'run', id: 'r', d: day, at: 0, title: '', km: 5, min: 25, sec: 1500, pace: 300, route: 'xyz' });
-  assert.equal(runCard('r', { d: day, sport: 'ride', km: 5, min: 25 }), null);
+  assert.deepEqual(runCard('r', { d: day, sport: 'run', km: 5, min: 25, route: 'xyz' }), { type: 'run', sport: 'run', id: 'r', d: day, at: 0, title: '', km: 5, min: 25, sec: 1500, pace: 300, route: 'xyz' });
+  assert.equal(runCard('w', { d: day, sport: 'walk', km: 3, min: 40 }).sport, 'walk');
+  assert.equal(runCard('t', { d: day, sport: 'run', indoor: true, km: 5, min: 27 }).indoor, true);
+  assert.equal(runCard('r', { d: day, sport: 'swim', km: 1, min: 25 }), null);
   assert.equal(runCard('r', { _ts: 1 }), null);
 });
 

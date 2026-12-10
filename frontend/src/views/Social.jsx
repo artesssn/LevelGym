@@ -17,6 +17,10 @@ import RouteMap from '../components/RouteMap.jsx'
 import { RankBadge, Bar } from '../components/LevelCard.jsx'
 import { MedalChips, ProfileRecords } from '../components/RunMedals.jsx'
 
+// What a tracked card is: a run (outdoors or on the treadmill), a walk or a ride.
+const kindOf = it => (it.sport === 'walk' ? { emoji: '🚶', name: 'Walk', tag: 'Walk' }
+  : it.sport === 'ride' ? { emoji: '🚴', name: 'Ride', tag: 'Ride' }
+  : it.indoor ? { emoji: '🏃‍♂️', name: 'Treadmill', tag: 'Treadmill' } : { emoji: '🏃', name: 'Run', tag: null })
 const exName = e => e.name || (e.id ? exerciseNameFor(exOr(e.id)) : '')
 function when(d) {
   const t = todayISO()
@@ -61,11 +65,13 @@ export function ItemCard({ it, by, onOpenProfile }) {
     const pts = decode(it.route || '')
     return <article className="lg-window sc-card">
       {by && <Who by={by} at={it.at} d={it.d} onOpen={() => onOpenProfile?.(by.id)} />}
-      <div className="sc-title"><Icon name="flame" /> {it.title || lt('Run')}</div>
+      <div className="sc-title"><span aria-hidden="true">{kindOf(it).emoji}</span> {it.title || lt(kindOf(it).name)}{it.title && kindOf(it).tag && it.title !== lt(kindOf(it).name) ? <span className="sc-tag">{lt(kindOf(it).tag)}</span> : null}</div>
       <div className="sc-nums">
         <div><span>{lt('Distance')}</span><b>{fmtNum(it.km)} km</b></div>
         <div><span>{lt('Time')}</span><b>{fmtClock(it.sec || it.min * 60)}</b></div>
-        <div><span>{lt('Avg pace')}</span><b>{fmtPace(it.pace)} /km</b></div>
+        {it.sport === 'ride'
+          ? <div><span>{lt('Avg speed')}</span><b>{fmtNum(Math.round((it.km / ((it.sec || it.min * 60) / 3600)) * 10) / 10)} km/h</b></div>
+          : <div><span>{lt('Avg pace')}</span><b>{fmtPace(it.pace)} /km</b></div>}
       </div>
       <MedalChips medals={it.medals} />
       {pts.length > 1 && <RouteMap points={pts} interactive={false} height={190} />}

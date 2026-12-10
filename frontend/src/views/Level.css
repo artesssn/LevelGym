@@ -237,3 +237,22 @@
 .duel-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .duel-legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
 .duel-row { padding: 4px 0; }
+
+/* activity modes, treadmill, pocket mode */
+.run-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.run-mode { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px;
+  font-size: 12px; font-weight: 700; color: var(--lg-dim); border: 1px solid rgba(57, 184, 255, .25); text-align: center; }
+.run-mode span { font-size: 24px; }
+.run-mode.on { color: #fff; border-color: #39b8ff; background: rgba(57, 184, 255, .18); box-shadow: 0 0 10px rgba(57, 184, 255, .3); }
+.run-mode:focus-visible { outline: 2px solid #39b8ff; outline-offset: 2px; }
+.run-km { font-size: 28px; font-weight: 800; text-align: center; margin-bottom: 10px; }
+.pocket { position: fixed; inset: 0; z-index: 10000; background: #000; color: #5b6170; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 28px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pocket-num { display: flex; flex-direction: column; align-items: center; }
+.pocket-num b { font-size: 84px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #7d8494; }
+.pocket-num.small b { font-size: 40px; }
+.pocket-num span { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
+.pocket-hint { position: absolute; bottom: 40px; font-size: 13px; padding: 8px 14px; border-radius: 99px; border: 1px solid #222; transition: background 1s linear; }
+.pocket-hint.holding { background: #1c2a3a; color: #9fb3d9; }
+
+.sc-tag { margin-inline-start: 8px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(57, 184, 255, .15); color: var(--lg-glow); vertical-align: middle; }

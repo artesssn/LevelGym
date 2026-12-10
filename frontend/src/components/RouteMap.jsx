@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { kmMarkers } from '../lib/run-track.js'
+import { kmMarkers, stretches } from '../lib/run-track.js'
 
 // OpenStreetMap's own tiles (free, no key), softened by a CSS filter (.map-light / .map-dark in
 // Level.css), so no other map provider or account is needed. Light is the default, easier to read
@@ -51,6 +51,19 @@ function drawLine(group, ll, color, weight = 5, opacity = 1) {
   return L.polyline(ll, { color, weight, opacity, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(group)
 }
 
+/** A track that may have gaps (GPS off while the screen was): each stretch drawn as a line, each gap
+ *  as a thin grey dashed one, so a straight line across a block never pretends to be a road. */
+function drawTrack(group, points, color, weight = 5, opacity = 1) {
+  const parts = stretches(points).map(part => part.map(p => [p.lat, p.lng]))
+  parts.forEach((ll, i) => {
+    if (i > 0) {
+      const prev = parts[i - 1]
+      L.polyline([prev[prev.length - 1], ll[0]], { color: '#8e8e93', weight: 3, opacity: 0.9 * opacity, dashArray: '2 8', lineCap: 'round', interactive: false }).addTo(group)
+    }
+    if (ll.length > 1) drawLine(group, ll, color, weight, opacity)
+  })
+}
+
 export default function RouteMap({ points = [], others = [], live = false, interactive = true, height = 240, className = '', kmMarks = true }) {
   const box = useRef(null), map = useRef(null), mine = useRef(null), under = useRef(null), followed = useRef(false)
   const [style, toggle] = useMapStyle()
@@ -83,7 +96,7 @@ export default function RouteMap({ points = [], others = [], live = false, inter
     for (const o of others) {
       const ll = (o.points || []).map(p => [p.lat, p.lng])
       if (ll.length < 2) continue
-      drawLine(g, ll, o.color || RIVAL_COLORS[0], 4, 0.9)
+      drawTrack(g, o.points, o.color || RIVAL_COLORS[0], 4, 0.9)
       if (!live) L.marker(ll[ll.length - 1], { icon: icon('rmk-end-dot', `<span style="background:${o.color || RIVAL_COLORS[0]}"></span>`, 12), interactive: false, keyboard: false }).addTo(g)
     }
     if (!live && !points.length) {
@@ -99,7 +112,7 @@ export default function RouteMap({ points = [], others = [], live = false, inter
     g.clearLayers()
     const ll = points.map(p => [p.lat, p.lng])
     if (!ll.length) return
-    if (ll.length > 1) drawLine(g, ll, MY_COLOR, 5)
+    if (ll.length > 1) drawTrack(g, points, MY_COLOR, 5)
     if (kmMarks && ll.length > 1) for (const k of kmMarkers(points)) L.marker([k.lat, k.lng], { icon: kmIcon(k.km, MY_COLOR), interactive: false, keyboard: false }).addTo(g)
     L.marker(ll[0], { icon: START, interactive: false, keyboard: false }).addTo(g)
     const last = ll[ll.length - 1]
